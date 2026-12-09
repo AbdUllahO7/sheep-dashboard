@@ -358,9 +358,23 @@ export default function CategoriesPage() {
                       {/* Top Content */}
                       <div className="text-right">
                         <div className="flex items-start justify-between gap-2 mb-2">
-                          <h3 className="text-sm font-bold text-[#1E1E2D]">
-                            {cat.name}
-                          </h3>
+                          <div className="flex items-center gap-2 min-w-0">
+                            {cat.iconUrl && (
+                              <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-[#EDEEF2] bg-[#FAFAFA] flex items-center justify-center">
+                                <img
+                                  src={cat.iconUrl}
+                                  alt={cat.name}
+                                  className="h-full w-full object-contain p-1"
+                                  onError={(e) => {
+                                    (e.target as HTMLImageElement).style.display = "none";
+                                  }}
+                                />
+                              </div>
+                            )}
+                            <h3 className="text-sm font-bold text-[#1E1E2D] truncate">
+                              {cat.name}
+                            </h3>
+                          </div>
                           <span
                             className={cn(
                               "inline-flex items-center justify-center rounded-full px-2.5 py-0.5 text-[11px] font-medium border shrink-0",

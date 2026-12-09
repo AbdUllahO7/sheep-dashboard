@@ -9,6 +9,7 @@ export interface CategoryItem {
   type: CategoryType;
   typeLabel: string;
   itemsCount: number;
+  iconUrl?: string;
   createdAt?: string;
 }
 
@@ -29,7 +30,8 @@ export interface CategoryFormData {
   name: string;
   type: CategoryType;
   description: string;
-  iconFile?: File;
+  iconFile?: File | null;
+  iconUrl?: string;
 }
 
 export interface CategoriesPaginationResponse {

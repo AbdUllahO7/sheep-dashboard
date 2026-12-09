@@ -18,7 +18,36 @@ export const categoryFilterTabs: CategoryFilterTabItem[] = [
   { id: "supplies", label: "المستلزمات" },
 ];
 
+/**
+ * Normalize category icon path returned by the API into a displayable URL.
+ */
+export const parseCategoryIconUrl = (icon?: unknown): string => {
+  if (!icon) return "";
+  let str = "";
+  if (typeof icon === "object" && icon !== null) {
+    const o = icon as Record<string, unknown>;
+    str = String(o.icon || o.icon_Name || o.iconUrl || o.url || o.path || o.image || "");
+  } else if (typeof icon === "string") {
+    str = icon;
+  }
+  if (!str || str === "null" || str === "undefined") return "";
+  if (str.startsWith("data:") || str.startsWith("blob:")) return str;
+  if (str.startsWith("http://") || str.startsWith("https://")) return str;
+  const cleanName = str.replace(/^\/?(img\/)?/, "").replace(/^\//, "");
+  return `${apiConfig.imageBaseUrl.replace(/\/$/, "")}/${cleanName}`;
+};
+
 class CategoriesService {
+  private buildCategoryFormData(data: CategoryFormData): FormData {
+    const formData = new FormData();
+    formData.append("Category_Name", data.name.trim());
+    formData.append("Category_Type", String(data.type === "supplies" ? 2 : 1));
+    formData.append("Description", (data.description || "").trim());
+    if (data.iconFile) {
+      formData.append("Icon", data.iconFile);
+    }
+    return formData;
+  }
   async getFilterTabs(): Promise<ApiResponse<CategoryFilterTabItem[]>> {
     return {
       success: true,
@@ -84,6 +113,10 @@ class CategoriesService {
         const typeLabel = type === "supplies" ? "مستلزمات" : "مواشي";
         const itemsCount = Number(item.productsCount ?? item.itemsCount ?? 0);
         const createdAt = item.createdAt ? String(item.createdAt) : undefined;
+        const iconUrl =
+          parseCategoryIconUrl(
+            item.icon ?? item.icon_Name ?? item.iconName ?? item.iconUrl ?? item.icon_Url ?? item.image
+          ) || undefined;
 
         return {
           id,
@@ -92,6 +125,7 @@ class CategoriesService {
           type,
           typeLabel,
           itemsCount,
+          iconUrl,
           createdAt,
         };
       });
@@ -138,13 +172,7 @@ class CategoriesService {
    */
   async createCategory(data: CategoryFormData): Promise<ApiResponse<CategoryItem>> {
     try {
-      const formData = new FormData();
-      formData.append("Category_Name", data.name.trim());
-      formData.append("Category_Type", String(data.type === "supplies" ? 2 : 1));
-      formData.append("Description", (data.description || "").trim());
-      if (data.iconFile) {
-        formData.append("Icon", data.iconFile);
-      }
+      const formData = this.buildCategoryFormData(data);
 
       const response = await apiClient.post<Record<string, unknown>>(
         apiConfig.endpoints.categories.create,
@@ -169,6 +197,10 @@ class CategoriesService {
         type: (resData.category_Type === 2 || data.type === "supplies") ? "supplies" : "livestock",
         typeLabel: (resData.category_Type === 2 || data.type === "supplies") ? "مستلزمات" : "مواشي",
         itemsCount: Number(resData.productsCount ?? resData.itemsCount ?? 0),
+        iconUrl:
+          parseCategoryIconUrl(resData.icon ?? resData.icon_Name ?? resData.iconUrl) ||
+          data.iconUrl ||
+          undefined,
         createdAt: resData.createdAt ? String(resData.createdAt) : new Date().toISOString().split("T")[0],
       };
 
@@ -190,25 +222,17 @@ class CategoriesService {
 
   /**
    * Update category
-   * Endpoint: POST /api/Categories/Update?id={id}&Category_Name=...&Category_Type=...&Description=...
+   * Endpoint: POST /api/Categories/Update?id={id} (multipart/form-data)
    */
   async updateCategory(id: string, data: CategoryFormData): Promise<ApiResponse<CategoryItem>> {
     try {
-      const formData = new FormData();
-      if (data.iconFile) {
-        formData.append("Icon", data.iconFile);
-      }
+      const formData = this.buildCategoryFormData(data);
 
       const response = await apiClient.post<Record<string, unknown>>(
         apiConfig.endpoints.categories.update,
         formData,
         {
-          params: {
-            id,
-            Category_Name: data.name.trim(),
-            Category_Type: data.type === "supplies" ? 2 : 1,
-            Description: (data.description || "").trim(),
-          },
+          params: { id },
         }
       );
 
@@ -220,6 +244,10 @@ class CategoriesService {
         };
       }
 
+      const resData = (response.data && typeof response.data === "object"
+        ? response.data
+        : response) as Record<string, unknown>;
+
       const updatedItem: CategoryItem = {
         id,
         name: data.name,
@@ -227,6 +255,10 @@ class CategoriesService {
         type: data.type,
         typeLabel: data.type === "supplies" ? "مستلزمات" : "مواشي",
         itemsCount: 0,
+        iconUrl:
+          parseCategoryIconUrl(resData.icon ?? resData.icon_Name ?? resData.iconUrl) ||
+          data.iconUrl ||
+          undefined,
       };
 
       return {
