@@ -1,5 +1,6 @@
 import React, { Suspense, lazy } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
+import { useAuth } from "@/core/hooks/useAuth";
 import DashboardLayout from "./app/(dashboard)/layout";
 
 // Auth Pages
@@ -34,23 +35,60 @@ const SettingsPage = lazy(() => import("./app/(dashboard)/settings/page"));
 
 function PageLoader() {
   return (
-    <div className="flex h-64 w-full items-center justify-center">
+    <div className="flex min-h-screen w-full items-center justify-center bg-[#F8F4EF]">
       <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#1B6B4A] border-t-transparent" />
     </div>
   );
+}
+
+function ProtectedRoute() {
+  const { isAuthenticated, isLoading } = useAuth();
+  const location = useLocation();
+
+  if (isLoading) {
+    return <PageLoader />;
+  }
+
+  if (!isAuthenticated) {
+    const redirectPath = `${location.pathname}${location.search}`;
+    const loginTarget =
+      redirectPath && redirectPath !== "/"
+        ? `/login?redirect=${encodeURIComponent(redirectPath)}`
+        : "/login";
+    return <Navigate to={loginTarget} replace />;
+  }
+
+  return <Outlet />;
+}
+
+function PublicOnlyRoute() {
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return <PageLoader />;
+  }
+
+  if (isAuthenticated) {
+    return <Navigate to="/" replace />;
+  }
+
+  return <Outlet />;
 }
 
 export function App() {
   return (
     <Suspense fallback={<PageLoader />}>
       <Routes>
-        {/* Auth Routes */}
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        {/* Auth Routes (redirect to dashboard if already logged in) */}
+        <Route element={<PublicOnlyRoute />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+        </Route>
 
-        {/* Dashboard Shell with Layout */}
-        <Route element={<DashboardLayout />}>
+        {/* Protected Dashboard Shell with Layout */}
+        <Route element={<ProtectedRoute />}>
+          <Route element={<DashboardLayout />}>
           <Route path="/" element={<DashboardOverviewPage />} />
           <Route path="/products" element={<ProductsPage />} />
           <Route path="/listings" element={<ListingsPage />} />
@@ -74,9 +112,10 @@ export function App() {
           <Route path="/advertisements" element={<AdvertisementsPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          </Route>
         </Route>
 
-        {/* Catch-all redirect to Dashboard */}
+        {/* Catch-all redirect to Dashboard (ProtectedRoute handles unauthenticated redirect to /login) */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>

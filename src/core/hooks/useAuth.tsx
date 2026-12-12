@@ -67,7 +67,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     localStorage.setItem("sheep_admin_user", JSON.stringify(userData));
     setUser(userData);
-    navigate("/");
+    const params = new URLSearchParams(window.location.search);
+    const redirect = params.get("redirect");
+    const target = redirect && redirect.startsWith("/") && !redirect.startsWith("//") ? redirect : "/";
+    navigate(target, { replace: true });
   }, [navigate]);
 
   const logout = useCallback(async () => {
